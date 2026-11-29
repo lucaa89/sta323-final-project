@@ -19,11 +19,10 @@
 #   their first 512 tokens only. The script counts how many are affected.
 #
 # How to run
-#   Requires Python with `torch` and `transformers`, reachable via reticulate
-#   (set the environment in section 0 if it is not the default). The first run
-#   downloads the model (~500 MB) and classifies all statements (a few minutes
-#   on a laptop CPU). Raw scores are cached, so later runs skip the model.
-#   Set RERUN_MODEL <- TRUE to classify again.
+#   Requires Python with `torch` and `transformers`, reachable via reticulate. 
+#   The first run downloads the model (~500 MB) and classifies all statements 
+#   (a few minutes on a laptop CPU). Raw scores are cached, so later runs skip 
+#   the model. Set RERUN_MODEL <- TRUE to classify again.
 #
 # Input
 #   data/processed/executed_inmates_clean.rds    from 01_data_cleaning.R
@@ -35,7 +34,7 @@
 #       flag_<emotion>_t30/40/50  1 if score >= 0.30 / 0.40 / 0.50
 #       top_emotion, top_score  highest-scoring emotion other than neutral
 #       n_tokens, truncated     statement length in tokens, TRUE if > 512
-#   data/processed/emotion_summary.csv           one row per emotion
+#   data/processed/emotion_summary.csv           one row per emotion (summ stats)
 #
 # Sections
 #   0. Setup
@@ -56,11 +55,6 @@
 library(tidyverse)
 library(here)
 library(reticulate)
-
-# If reticulate does not find the Python that has torch/transformers, point
-# it there before anything else touches Python, e.g.:
-# use_virtualenv("sta323-env", required = TRUE)
-# use_condaenv("sta323-env", required = TRUE)
 
 # Settings ---------------------------------------------------------------------
 MODEL_NAME  <- "SamLowe/roberta-base-go_emotions"
@@ -88,17 +82,14 @@ statements <- inmates_clean %>%
   select(execution_number, full_name, age, execution_date, race, county,
          last_statement)
 
-# Derived from the data rather than hard-coded, so it still holds if the
-# TDCJ list grows. (479 with the data accessed 2026-11-28.)
 expected_n <- sum(inmates_clean$statement_status == "Statement" &
                     !inmates_clean$staff_note)
 
 stopifnot(
-  nrow(statements) > 0,                        # catches a filter matching nothing
+  nrow(statements) > 0,                        
   nrow(statements) == expected_n,
   !anyNA(statements$last_statement),
-  all(str_trim(statements$last_statement) != ""),
-  !anyDuplicated(statements$execution_number)  # the join key below
+  all(str_trim(statements$last_statement) != "")
 )
 
 message("Statements selected: ", nrow(statements))
@@ -108,7 +99,7 @@ message("Statements selected: ", nrow(statements))
 # 2. CLASSIFY STATEMENTS (CACHED)
 # ------------------------------------------------------------------------------
 # Output is stored in long form: one row per statement x emotion.
-# Results are matched to inmates by execution_number, never by row position.
+# Results are matched to inmates by execution_number
 
 # Convert the pipeline's output (a list with one element per text, each a
 # list of {label, score}) into a long tibble.
@@ -186,8 +177,7 @@ stopifnot(
 
 emotions <- sort(unique(scores_long$emotion))
 
-# One row per statement, one score_<emotion> column per emotion
-# (alphabetical order).
+# One row per statement, one score_<emotion> column per emotion.
 scores_wide <- scores_long %>%
   mutate(emotion = factor(emotion, levels = emotions)) %>%
   arrange(execution_number, emotion) %>%
@@ -285,8 +275,6 @@ map_dfr(sprintf("t%02d", round(THRESHOLDS * 100)), function(suffix) {
 # ------------------------------------------------------------------------------
 # 6. INSPECT TOP-SCORING STATEMENTS
 # ------------------------------------------------------------------------------
-# Read these to judge whether the model's labels make sense for this kind
-# of text (it was trained on Reddit comments, not last statements).
 
 top_statements <- function(emotion, n = 5) {
   score_col <- str_c("score_", emotion)

@@ -90,7 +90,7 @@ Our approach comes with its shortcomings. First, the algorithm only measures emo
 
 # Contributions
 
-Luca scraped and cleaned the data, wrote the introduction and methodology sections, implemented the emotion classification algorithm, ... . Yuhan ... . ...TO BE FINISHED.
+Luca scraped and cleaned the data, wrote the introduction and methodology sections, implemented the emotion classification algorithm, and run the heterogeneity analyses. Yuhan ... . ...TO BE FINISHED.
 
 # References
 

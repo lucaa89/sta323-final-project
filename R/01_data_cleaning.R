@@ -3,7 +3,7 @@
 # 01 - DATA COLLECTION AND CLEANING
 # ------------------------------------------------------------------------------
 # Authors : Luca, Yuhan
-# Updated : 2026-11-28 (v2)
+# Updated : 2026-11-28 
 # Source  : Texas Department of Criminal Justice (TDCJ), "Executed Inmates"
 #           https://www.tdcj.texas.gov/death_row/executed_inmates.html
 #
@@ -25,8 +25,7 @@
 #   data/raw/html/                             cached statement pages
 #   data/processed/executed_inmates_clean.csv
 #   data/processed/executed_inmates_clean.rds  same data, keeps column types
-#                                              (read this one in later scripts)
-#
+#                                             
 # Sections
 #   0. Setup: packages, settings, folders
 #   1. Helper functions
@@ -51,7 +50,7 @@ library(here)       # project-relative paths
 
 # Settings ---------------------------------------------------------------------
 SOURCE_URL    <- "https://www.tdcj.texas.gov/death_row/executed_inmates.html"
-REQUEST_DELAY <- 1      # seconds between requests, to be polite to the server
+REQUEST_DELAY <- 1      # seconds between requests
 REFRESH_CACHE <- FALSE  # TRUE = re-download pages that are already cached
 
 # Texts at most this long are checked for "no statement" wording (section 5).
@@ -344,7 +343,7 @@ inmates_clean <- inmates_raw %>%
 # ------------------------------------------------------------------------------
 # 7. VALIDATE
 # ------------------------------------------------------------------------------
-# Hard checks stop the script; soft checks warn and let you inspect.
+# Hard checks stop the script.
 
 n <- nrow(inmates_clean)
 cat("\nVALIDATION (", n, " rows, ", ncol(inmates_clean), " columns)\n", sep = "")
@@ -402,9 +401,7 @@ print(summary(inmates_clean$age))
 cat("\nRace:\n")
 print(count(inmates_clean, race, sort = TRUE))
 
-# Manual review ----------------------------------------------------------------
-# Every short text and how it was classified: read this list once to confirm
-# the "no statement" rule, and extend NO_STATEMENT_PATTERN if needed.
+# Manual review -------------------------------------------------------------
 cat("\nShort texts and their classification:\n")
 inmates_clean %>%
   filter(str_length(last_statement) <= NO_STATEMENT_MAX_CHARS) %>%
