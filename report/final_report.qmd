@@ -84,6 +84,8 @@ where the prior $\alpha_w$ is proportional to the overall frequency of $w$ and $
 
 # Results
 
+...
+
 # Discussion
 
 ## Limitations

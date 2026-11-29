@@ -10,8 +10,8 @@
 #            Outcome: statement_available. Reported as odds ratios (OR).
 #   Stage 2  Fractional logit (primary analysis): how covariates relate to the
 #            continuous emotion scores of six emotions. Reported as ORs with
-#            robust standard errors; p-values also adjusted for multiple
-#            comparisons (Benjamini-Hochberg).
+#            robust standard errors; p-values also adjusted for potential 
+#            multiple testing risk (Benjamini-Hochberg).
 #   Stage 3  Multinomial logit: which emotion dominates a statement?
 #            Outcome: top emotion, grouped into love / gratitude / caring /
 #            remorse / other (reference: love). Reported as relative risk
@@ -19,7 +19,7 @@
 #   Stage 4  Logit on binary emotion indicators (secondary analysis and
 #            robustness): the six emotions at thresholds 0.5, 0.4 and 0.3.
 #   Stage 5  Linguistic heterogeneity: distinctive words and two-word phrases
-#            for each dominant-emotion group, by weighted log-odds
+#            for each dominant-emotion group, by weighted log-odds ratios
 #            (Monroe, Colaresi & Quinn, 2008).
 #
 #   Covariates in stages 1-4: age at execution (per 10 years), race
@@ -36,13 +36,13 @@
 #   stage3_overall_tests.csv
 #   stage4_binary_or.csv
 #   stage5_top_words.csv, stage5_top_bigrams.csv
-#   stage5_log_odds.rds           full word and bigram results, for plotting
+#   stage5_log_odds.rds           
 #
 # Modeling choices
 #   - Race "Other" (n = 4) is excluded from stages 1-4: all 4 made a
 #     statement, so its odds ratio is not estimable in stage 1, and 4 cases
 #     are too few for the other models. Stage 5 uses all statements.
-#   - Stage 2 uses heteroskedasticity-robust (sandwich) standard errors, as
+#   - Stage 2 uses heteroskedasticity-robust standard errors, as
 #     recommended for fractional logit (Papke & Wooldridge, 1996).
 #   - Stage 4 skips any model with fewer than MIN_EVENTS statements in either
 #     outcome category (too few to estimate reliably) and says so in the table.
