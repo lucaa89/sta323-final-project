@@ -74,9 +74,20 @@ GoEmotions consists of about 58,000 English Reddit comments, each manually annot
 
 We use SamLowe/roberta-base-go_emotions (SamLowe, n.d.), a RoBERTa-base model fine-tuned on GoEmotions for multi-label classification. For each statement it returns 28 independent scores between 0 and 1, one per category. Each score is the model's estimated probability that the statement expresses that emotion. The scores do not sum to 1 and are not guaranteed to be calibrated. The analysis sample consists of 479 statements: the 484 statements less the 5 staff notes. The model reads at most 512 tokens, a limit that binds for only 11 statements, which are scored on their first 512 tokens. The script `R/02_text_analysis.R` runs the classification.
 
-Our primary analyses use the continuous scores. Secondary analyses convert them into binary indicators with a threshold of 0.5, the default for this model. Our robustness analyses repeat the binary analyses at thresholds of 0.3 and 0.4. 
+Namely, for statement $i$ and emotion category $k = 1, \dots, 28$, the model computes a real-valued output $z_{ik}$ and converts it into a score between 0 and 1 with the logistic (sigmoid) function:
 
-Because the model was trained on social media comments rather than last statements, we checked its output by reading the highest-scoring statements for selected emotions and we found the classification to be very convincing for those selected emotions.
+$$
+s_{ik} = \sigma(z_{ik}) = \frac{1}{1 + e^{-z_{ik}}}.
+$$
+Our primary analyses use these continuous scores $s_{ik}$. Secondary analyses convert them into binary indicators,
+
+$$
+y_{ik}^{(\tau)} = \mathbf{1}\{\, s_{ik} \ge \tau \,\},
+$$
+
+where $y_{ik}^{(\tau)} = 1$ if statement $i$ is classified as expressing emotion $k$ at threshold $\tau$, and $0$ otherwise. We use $\tau = 0.5$, the default for this model, as the main threshold, and $\tau \in \{0.3, 0.4\}$ in robustness analyses. 
+
+Lastly, because the model was trained on social media comments rather than last statements, we checked its output by reading the highest-scoring statements for selected emotions and we found the classification to be very convincing for those selected emotions, with the statement "I love you, Mom. Goodbye" receiving a love score of 0.963, as one might expect.
 
 ## Statistical analysis
 
@@ -108,7 +119,7 @@ Future work should ...
 
 # Contributions
 
-Luca scraped and cleaned the data, wrote the introduction, methodology, and limitations sections, and implemented the emotion classification. Yuhan ran the heterogeneity analyses, built the Shiny, and wrote the remaining sections of the final report. Both Luca and Yuhan worked on the presentation slides.
+Luca scraped and cleaned the data, wrote the introduction, methodology, and limitations sections, implemented the emotion classification, ran the heterogeneity analyses, and wrote a description of the results Yuhan did the visualizations, built the Shiny app, wrote the README, and finished the remaining sections of the report. Both Luca and Yuhan worked on the presentation slides and on the repo's reproducibility.
 
 # References
 
