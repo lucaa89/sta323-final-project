@@ -7,3 +7,4 @@
 .quarto
 report/*.html
 report/*_files/
+output/
