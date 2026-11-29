@@ -1,9 +1,10 @@
+
 # ==============================================================================
 # STA323 FINAL PROJECT
 # 01 - DATA COLLECTION AND CLEANING
 # ------------------------------------------------------------------------------
 # Authors : Luca, Yuhan
-# Updated : 2026-11-29 
+# Updated : 2026-11-29 (v3: adds language detection)
 # Source  : Texas Department of Criminal Justice (TDCJ), "Executed Inmates"
 #           https://www.tdcj.texas.gov/death_row/executed_inmates.html
 #
@@ -16,12 +17,14 @@
 #   Source the whole file from inside the project (here() finds the project
 #   root through the .Rproj or .here file). The first run downloads one page
 #   per inmate with a pause between requests, which takes roughly 10-15
-#   minutes. Pages are cached in data/raw/html/, so later runs take seconds
-#   and work offline. Set REFRESH_CACHE <- TRUE to download everything again.
+#   minutes. The main table and all pages are cached in data/raw/, so later
+#   runs take seconds, work offline, and always use the same snapshot.
+#   Set REFRESH_CACHE <- TRUE to download everything again.
 #
 # Outputs
 #   data/raw/executed_inmates_table_raw.csv    main table as scraped, plus URLs
 #   data/raw/last_statements_raw.csv           statement text as extracted
+#   data/raw/executed_inmates.html             cached main table (snapshot)
 #   data/raw/html/                             cached statement pages
 #   data/processed/executed_inmates_clean.csv
 #   data/processed/executed_inmates_clean.rds  same data, keeps column types
@@ -182,7 +185,10 @@ STAFF_NOTE_PATTERN <- regex(
 )
 
 # Language detection ----------------------------------------------------------
-
+# The emotion model only reads English, so each statement is labeled by the
+# share of common English vs Spanish words it contains (Spanish is the other
+# language that appears in the data). Words that are common in both languages
+# ("a", "no", "me", "he", "son") are left out of both lists.
 EN_WORDS <- c(
   "the", "and", "to", "of", "i", "you", "my", "is", "it", "that", "in",
   "for", "this", "love", "all", "be", "have", "with", "your", "we", "am",
@@ -244,9 +250,17 @@ check <- function(ok, message, hard = TRUE) {
 # 2. SCRAPE THE MAIN TABLE
 # ------------------------------------------------------------------------------
 
-main_page <- read_html(SOURCE_URL)
+# The main table is cached too, so every run (and every grader) uses the
+# same snapshot of the list, even after new executions are added online.
+MAIN_PAGE_CACHE <- file.path(RAW_DIR, "executed_inmates.html")
+if (!file.exists(MAIN_PAGE_CACHE) || REFRESH_CACHE) {
+  download.file(SOURCE_URL, MAIN_PAGE_CACHE, quiet = TRUE, mode = "wb")
+}
+main_page <- read_html(MAIN_PAGE_CACHE)
 tables    <- html_elements(main_page, "table")
 
+# Identify the table by its content rather than its position, so a change in
+# the page layout makes the script stop instead of scraping the wrong table.
 table_text  <- map_chr(tables, html_text2)
 table_index <- which(
   str_detect(table_text, fixed("Execution")) &
@@ -302,6 +316,7 @@ write_csv(inmates_raw, file.path(RAW_DIR, "executed_inmates_table_raw.csv"))
 # ------------------------------------------------------------------------------
 # 4. DOWNLOAD STATEMENT PAGES (CACHED)
 # ------------------------------------------------------------------------------
+# Unique URLs only: if several rows link to the same page, it is fetched once.
 
 statement_urls <- unique(na.omit(inmates_raw$last_statement_url))
 
@@ -394,6 +409,7 @@ inmates_clean <- inmates_raw %>%
 # ------------------------------------------------------------------------------
 # 7. VALIDATE
 # ------------------------------------------------------------------------------
+# Hard checks stop the script; soft checks warn and let you inspect.
 
 n <- nrow(inmates_clean)
 cat("\nVALIDATION (", n, " rows, ", ncol(inmates_clean), " columns)\n", sep = "")
@@ -463,6 +479,8 @@ cat("\nRace:\n")
 print(count(inmates_clean, race, sort = TRUE))
 
 # Manual review ----------------------------------------------------------------
+# Every short text and how it was classified: read this list once to confirm
+# the "no statement" rule, and extend NO_STATEMENT_PATTERN if needed.
 cat("\nShort texts and their classification:\n")
 inmates_clean %>%
   filter(str_length(last_statement) <= NO_STATEMENT_MAX_CHARS) %>%
