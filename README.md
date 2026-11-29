@@ -13,7 +13,7 @@ We scrape the last statements of all 605 people executed in Texas between 1982 a
    ```r
    install.packages(c("tidyverse", "rvest", "janitor", "here", "reticulate",
                       "nnet", "sandwich", "lmtest", "tidytext", "tidylo",
-                      "shiny", "quarto"))
+                      "shiny", "quarto", "ragg"))
    ```
 4. Run `makeResults.R`. It runs the scripts in `R/` in order and renders the report to `report/final_report.pdf`.
 5. To launch the Shiny app, open `app.R` and click **Run App**.
