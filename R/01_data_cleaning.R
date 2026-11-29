@@ -3,7 +3,7 @@
 # 01 - DATA COLLECTION AND CLEANING
 # ------------------------------------------------------------------------------
 # Authors : Luca, Yuhan
-# Updated : 2026-11-28 
+# Updated : 2026-11-29 
 # Source  : Texas Department of Criminal Justice (TDCJ), "Executed Inmates"
 #           https://www.tdcj.texas.gov/death_row/executed_inmates.html
 #
@@ -25,7 +25,10 @@
 #   data/raw/html/                             cached statement pages
 #   data/processed/executed_inmates_clean.csv
 #   data/processed/executed_inmates_clean.rds  same data, keeps column types
-#                                             
+#                                              (includes `language`: English,
+#                                              Spanish, Mixed, Other, Undetermined)
+#                                              (read this one in later scripts)
+#
 # Sections
 #   0. Setup: packages, settings, folders
 #   1. Helper functions
@@ -50,7 +53,7 @@ library(here)       # project-relative paths
 
 # Settings ---------------------------------------------------------------------
 SOURCE_URL    <- "https://www.tdcj.texas.gov/death_row/executed_inmates.html"
-REQUEST_DELAY <- 1      # seconds between requests
+REQUEST_DELAY <- 1      # seconds between requests, to be polite to the server
 REFRESH_CACHE <- FALSE  # TRUE = re-download pages that are already cached
 
 # Texts at most this long are checked for "no statement" wording (section 5).
@@ -178,6 +181,52 @@ STAFF_NOTE_PATTERN <- regex(
   ignore_case = TRUE
 )
 
+# Language detection ----------------------------------------------------------
+
+EN_WORDS <- c(
+  "the", "and", "to", "of", "i", "you", "my", "is", "it", "that", "in",
+  "for", "this", "love", "all", "be", "have", "with", "your", "we", "am",
+  "will", "want", "thank", "know", "what", "are", "not", "just", "sorry",
+  "family", "god", "y'all", "ya'll", "yall", "would", "like", "say"
+)
+ES_WORDS <- c(
+  "el", "la", "los", "las", "de", "del", "que", "y", "en", "mi", "mis",
+  "te", "lo", "se", "su", "yo", "es", "por", "para", "con", "una", "un",
+  "pero", "como", "muy", "esta", "estoy", "quiero", "amo", "dios",
+  "gracias", "todos", "familia", "madre", "hermanos", "perdón", "perdon",
+  "señor", "senor", "nada", "siempre", "usted", "ustedes"
+)
+
+# Returns "English", "Spanish", "Mixed", "Other" or "Undetermined":
+#   Undetermined  fewer than 3 words from either list (very short texts)
+#   Other         15+ words but under 15% from either list (another language)
+#   Spanish       80%+ of matched words are Spanish
+#   Mixed         20-80% Spanish (e.g. a statement in both languages)
+#   English       otherwise
+classify_language <- function(text) {
+  if (is.na(text)) return(NA_character_)
+  words <- text %>%
+    str_to_lower() %>%
+    str_replace_all("[\u2018\u2019]", "'") %>%   # curly apostrophes, y’all
+    str_extract_all("[\\p{L}']+") %>%
+    pluck(1)
+  n_en <- sum(words %in% EN_WORDS)
+  n_es <- sum(words %in% ES_WORDS)
+  matched <- n_en + n_es
+  
+  if (matched < 3) {
+    if (length(words) >= 15) "Other" else "Undetermined"
+  } else if (length(words) >= 15 && matched / length(words) < 0.15) {
+    "Other"
+  } else if (n_es / matched >= 0.8) {
+    "Spanish"
+  } else if (n_es / matched >= 0.2) {
+    "Mixed"
+  } else {
+    "English"
+  }
+}
+
 # Stop (hard = TRUE) or warn (hard = FALSE) when a validation check fails.
 check <- function(ok, message, hard = TRUE) {
   if (!anyNA(ok) && all(ok)) {
@@ -198,8 +247,6 @@ check <- function(ok, message, hard = TRUE) {
 main_page <- read_html(SOURCE_URL)
 tables    <- html_elements(main_page, "table")
 
-# Identify the table by its content rather than its position, so a change in
-# the page layout makes the script stop instead of scraping the wrong table.
 table_text  <- map_chr(tables, html_text2)
 table_index <- which(
   str_detect(table_text, fixed("Execution")) &
@@ -255,7 +302,6 @@ write_csv(inmates_raw, file.path(RAW_DIR, "executed_inmates_table_raw.csv"))
 # ------------------------------------------------------------------------------
 # 4. DOWNLOAD STATEMENT PAGES (CACHED)
 # ------------------------------------------------------------------------------
-# Unique URLs only: if several rows link to the same page, it is fetched once.
 
 statement_urls <- unique(na.omit(inmates_raw$last_statement_url))
 
@@ -326,13 +372,18 @@ inmates_clean <- inmates_raw %>%
     # TRUE = text is a staff description, not the inmate's own words.
     staff_note = statement_status == "Statement" &
       str_length(last_statement) <= NO_STATEMENT_MAX_CHARS &
-      str_detect(last_statement, STAFF_NOTE_PATTERN)
+      str_detect(last_statement, STAFF_NOTE_PATTERN),
+    
+    # Language of the statement (NA when there is no statement).
+    language = if_else(statement_status == "Statement",
+                       map_chr(last_statement, classify_language),
+                       NA_character_)
   ) %>%
   select(
     execution_number, tdcj_number,
     first_name, last_name, full_name,
     age, execution_date, race, county,
-    statement_status, statement_available, staff_note,
+    statement_status, statement_available, staff_note, language,
     last_statement, last_statement_raw,
     extract_note, download_error,
     inmate_info_url, last_statement_url
@@ -343,7 +394,6 @@ inmates_clean <- inmates_raw %>%
 # ------------------------------------------------------------------------------
 # 7. VALIDATE
 # ------------------------------------------------------------------------------
-# Hard checks stop the script.
 
 n <- nrow(inmates_clean)
 cat("\nVALIDATION (", n, " rows, ", ncol(inmates_clean), " columns)\n", sep = "")
@@ -377,6 +427,17 @@ cat("\nStaff notes (flagged, not the inmate's own words):",
     sum(inmates_clean$staff_note, na.rm = TRUE), "\n")
 print(filter(inmates_clean, staff_note) %>% select(execution_number, last_statement))
 
+cat("\nLanguage of statements:\n")
+print(count(filter(inmates_clean, statement_status == "Statement"), language))
+
+# Read these: everything not plainly English, to confirm the labels.
+cat("\nStatements not labeled English or Undetermined:\n")
+inmates_clean %>%
+  filter(language %in% c("Spanish", "Mixed", "Other")) %>%
+  transmute(execution_number, language,
+            last_statement = str_trunc(last_statement, 120)) %>%
+  print(n = Inf, width = Inf)
+
 cat("\nShare giving a statement (of those retrieved):",
     round(mean(inmates_clean$statement_available, na.rm = TRUE), 3), "\n")
 
@@ -401,7 +462,7 @@ print(summary(inmates_clean$age))
 cat("\nRace:\n")
 print(count(inmates_clean, race, sort = TRUE))
 
-# Manual review -------------------------------------------------------------
+# Manual review ----------------------------------------------------------------
 cat("\nShort texts and their classification:\n")
 inmates_clean %>%
   filter(str_length(last_statement) <= NO_STATEMENT_MAX_CHARS) %>%

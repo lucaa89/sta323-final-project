@@ -1,9 +1,10 @@
+
 # ==============================================================================
 # STA323 FINAL PROJECT
 # 02 - TEXT ANALYSIS: EMOTION CLASSIFICATION OF LAST STATEMENTS
 # ------------------------------------------------------------------------------
 # Authors : Luca, Yuhan
-# Updated : 2026-11-28
+# Updated : 2026-11-29 (excludes non-English statements)
 #
 # What this script does
 #   Scores every last statement on the 28 GoEmotions categories (27 emotions
@@ -19,10 +20,11 @@
 #   their first 512 tokens only. The script counts how many are affected.
 #
 # How to run
-#   Requires Python with `torch` and `transformers`, reachable via reticulate. 
-#   The first run downloads the model (~500 MB) and classifies all statements 
-#   (a few minutes on a laptop CPU). Raw scores are cached, so later runs skip 
-#   the model. Set RERUN_MODEL <- TRUE to classify again.
+#   Requires Python with `torch` and `transformers`, reachable via reticulate
+#   (set the environment in section 0 if it is not the default). The first run
+#   downloads the model (~500 MB) and classifies all statements (a few minutes
+#   on a laptop CPU). Raw scores are cached, so later runs skip the model.
+#   Set RERUN_MODEL <- TRUE to classify again.
 #
 # Input
 #   data/processed/executed_inmates_clean.rds    from 01_data_cleaning.R
@@ -34,7 +36,7 @@
 #       flag_<emotion>_t30/40/50  1 if score >= 0.30 / 0.40 / 0.50
 #       top_emotion, top_score  highest-scoring emotion other than neutral
 #       n_tokens, truncated     statement length in tokens, TRUE if > 512
-#   data/processed/emotion_summary.csv           one row per emotion (summ stats)
+#   data/processed/emotion_summary.csv           one row per emotion
 #
 # Sections
 #   0. Setup
@@ -61,6 +63,11 @@ MODEL_NAME  <- "SamLowe/roberta-base-go_emotions"
 MAX_TOKENS  <- 512L               # RoBERTa's input limit
 BATCH_SIZE  <- 16L
 THRESHOLDS  <- c(0.30, 0.40, 0.50)
+
+# The model only reads English. Statements labeled Spanish or Other by
+# 01_data_cleaning.R are excluded; Mixed (English with some Spanish) and
+# Undetermined (very short texts) are kept. 
+ANALYSIS_LANGUAGES <- c("English", "Mixed", "Undetermined")
 N_EMOTIONS  <- 28L                # 27 emotions + neutral
 RERUN_MODEL <- FALSE              # TRUE = ignore the cache and classify again
 
@@ -71,19 +78,34 @@ SCORES_CACHE  <- file.path(PROCESSED_DIR, "emotion_scores_raw.rds")
 # ------------------------------------------------------------------------------
 # 1. SELECT STATEMENTS
 # ------------------------------------------------------------------------------
-# Keep inmates who made a statement, excluding the 5 staff notes (TDCJ
-# descriptions such as "Thanked his family.", not the inmate's own words).
-# See 01_data_cleaning.R for how both are classified.
+# Keep inmates who made a statement, excluding
+#   - the 5 staff notes (TDCJ descriptions such as "Thanked his family.",
+#     not the inmate's own words), and
+#   - statements not in English.
+# See 01_data_cleaning.R for how these are classified.
 
 inmates_clean <- readRDS(file.path(PROCESSED_DIR, "executed_inmates_clean.rds"))
 
 statements <- inmates_clean %>%
-  filter(statement_status == "Statement", !staff_note) %>%
+  filter(statement_status == "Statement", !staff_note,
+         language %in% ANALYSIS_LANGUAGES) %>%
   select(execution_number, full_name, age, execution_date, race, county,
-         last_statement)
+         language, last_statement)
+
+# Report what was excluded and why.
+inmates_clean %>%
+  filter(statement_status == "Statement") %>%
+  mutate(reason = case_when(
+    staff_note                          ~ "Excluded: staff note",
+    !language %in% ANALYSIS_LANGUAGES   ~ str_c("Excluded: ", language),
+    TRUE                                ~ "Included"
+  )) %>%
+  count(reason) %>%
+  print()
 
 expected_n <- sum(inmates_clean$statement_status == "Statement" &
-                    !inmates_clean$staff_note)
+                    !inmates_clean$staff_note &
+                    inmates_clean$language %in% ANALYSIS_LANGUAGES)
 
 stopifnot(
   nrow(statements) > 0,                        
@@ -99,10 +121,7 @@ message("Statements selected: ", nrow(statements))
 # 2. CLASSIFY STATEMENTS (CACHED)
 # ------------------------------------------------------------------------------
 # Output is stored in long form: one row per statement x emotion.
-# Results are matched to inmates by execution_number
 
-# Convert the pipeline's output (a list with one element per text, each a
-# list of {label, score}) into a long tibble.
 predictions_to_long <- function(predictions, ids) {
   map2_dfr(predictions, ids, function(pred, id) {
     tibble(
@@ -113,9 +132,16 @@ predictions_to_long <- function(predictions, ids) {
   })
 }
 
-if (file.exists(SCORES_CACHE) && !RERUN_MODEL) {
+# The cache is reused if it covers every selected statement (it may hold
+# more, e.g. statements since excluded; those are dropped). Otherwise the
+# model runs again.
+cache_ok <- file.exists(SCORES_CACHE) && !RERUN_MODEL &&
+  all(statements$execution_number %in% readRDS(SCORES_CACHE)$execution_number)
+
+if (cache_ok) {
   
-  scores_long <- readRDS(SCORES_CACHE)
+  scores_long <- readRDS(SCORES_CACHE) %>%
+    filter(execution_number %in% statements$execution_number)
   message("Loaded cached scores from ", SCORES_CACHE)
   
 } else {
@@ -177,7 +203,8 @@ stopifnot(
 
 emotions <- sort(unique(scores_long$emotion))
 
-# One row per statement, one score_<emotion> column per emotion.
+# One row per statement, one score_<emotion> column per emotion
+# (alphabetical order).
 scores_wide <- scores_long %>%
   mutate(emotion = factor(emotion, levels = emotions)) %>%
   arrange(execution_number, emotion) %>%
@@ -275,7 +302,6 @@ map_dfr(sprintf("t%02d", round(THRESHOLDS * 100)), function(suffix) {
 # ------------------------------------------------------------------------------
 # 6. INSPECT TOP-SCORING STATEMENTS
 # ------------------------------------------------------------------------------
-
 top_statements <- function(emotion, n = 5) {
   score_col <- str_c("score_", emotion)
   stopifnot(score_col %in% names(emotion_results))
