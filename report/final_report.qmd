@@ -91,6 +91,54 @@ Lastly, because the model was trained on social media comments rather than last 
 
 ## Statistical analysis
 
+All analyses are run in `R/03_statistical_analysis.R` and proceed in five stages. In stages 1–4, the covariates are age at execution, measured in decades ($\text{age10}_i = \text{age}_i / 10$); race, with White as the reference category; and execution year, measured in decades and centered at 2000 ($\text{year10}_i = (\text{year}_i - 2000)/10$), so that intercepts refer to an execution in 2000. The four inmates whose race is recorded as "Other" are excluded from stages 1–4: all four made a statement, so their odds ratio in stage 1 cannot be estimated, and four cases are too few for the other models. Confidence intervals are Wald 95% intervals, and estimates are reported to three significant digits.
+
+**Stage 1: who makes a statement.** To assess whether inmates who made a statement differ systematically from those who declined, we fit a logistic regression on all 601 inmates in the sample:
+
+$$
+\log \frac{P(S_i = 1)}{P(S_i = 0)} = \beta_0 + \beta_1\,\text{age10}_i + \beta_2\,\text{Black}_i + \beta_3\,\text{Hispanic}_i + \beta_4\,\text{year10}_i,
+$$
+
+where $S_i = 1$ if inmate $i$ made a statement. We report odds ratios, $\exp(\beta)$. A likelihood-ratio test against a model with a natural cubic spline in year checks whether a linear year effect is adequate.
+
+**Stage 2: emotion scores (primary analysis).** For each of six emotions, $k \in$ {love, gratitude, caring, remorse, sadness, fear}, we model the continuous score $s_{ik}$ with a fractional logistic regression (Papke & Wooldridge, 1996):
+
+$$
+\operatorname{logit} E[s_{ik}] = \beta_{0k} + \beta_{1k}\,\text{age10}_i + \beta_{2k}\,\text{Black}_i + \beta_{3k}\,\text{Hispanic}_i + \beta_{4k}\,\text{year10}_i .
+$$
+
+Because $s_{ik}$ is the model's estimated probability that statement $i$ expresses emotion $k$, $\exp(\beta)$ is the multiplicative change in the odds of the expected score. We use heteroskedasticity-robust standard errors. Because stage 2 involves 24 tests (six emotions by four coefficients), we also report p-values adjusted with the Benjamini–Hochberg procedure. The sample is the 475 statements made by inmates of White, Black, or Hispanic race.
+
+**Stage 3: the dominant emotion.** We assign each statement to the emotion with its highest score, excluding neutral. Emotions that dominate fewer than 30 statements are grouped into an "other" category, because a multinomial model cannot be estimated for categories with only a handful of cases. This gives five groups: love, gratitude, caring, remorse, and other. We fit a multinomial logistic regression with love as the reference category. For each group $j \neq$ love,
+
+$$
+\log \frac{P(T_i = j)}{P(T_i = \text{love})} = \beta_{0j} + \beta_{1j}\,\text{age10}_i + \beta_{2j}\,\text{Black}_i + \beta_{3j}\,\text{Hispanic}_i + \beta_{4j}\,\text{year10}_i,
+$$
+
+where $T_i$ is the dominant emotion of statement $i$. We report relative risk ratios, $\exp(\beta)$, and test the overall effect of each covariate across all groups with likelihood-ratio tests.
+
+**Stage 4: binary indicators (secondary analysis and robustness).** For the same six emotions, we fit logistic regressions with the same covariates to the binary indicators $y_{ik}^{(\tau)}$ defined above, using $\tau = 0.5$ as the secondary analysis and $\tau \in \{0.3, 0.4\}$ as robustness checks. A model is estimated only if at least 10 statements fall in each outcome category; models with fewer are reported as not estimated. P-values are adjusted with the Benjamini–Hochberg procedure within each threshold.
+
+**Stage 5: linguistic heterogeneity.** To address the third research question, we identify the words most distinctive of each of the five dominant-emotion groups from stage 3, using all 479 statements. Let $y_{wg}$ be the number of statements in group $g$ that contain word $w$, $n_g = \sum_w y_{wg}$ the total for group $g$, and $y_{w,-g}$ and $n_{-g}$ the same quantities for all other groups combined. Following Monroe, Colaresi, and Quinn (2008), the weighted log-odds ratio of word $w$ in group $g$ is
+
+$$
+\hat{\delta}_{wg} = \log \frac{y_{wg} + \alpha_w}{n_g + \alpha_0 - y_{wg} - \alpha_w} - \log \frac{y_{w,-g} + \alpha_w}{n_{-g} + \alpha_0 - y_{w,-g} - \alpha_w},
+$$
+
+where $\alpha_w$ is a prior proportional to the overall frequency of $w$ and $\alpha_0 = \sum_w \alpha_w$. The prior shrinks the estimates for rare words toward zero, which prevents words that occur only a few times in the smaller groups from appearing distinctive by chance. We standardize by the approximate standard error,
+
+$$
+\hat{\sigma}^2_{wg} \approx \frac{1}{y_{wg} + \alpha_w} + \frac{1}{y_{w,-g} + \alpha_w},
+\qquad
+z_{wg} = \frac{\hat{\delta}_{wg}}{\hat{\sigma}_{wg}},
+$$
+
+and report the ten words with the highest $z_{wg}$ in each group. Because many words are compared, we interpret $z_{wg}$ descriptively rather than as a formal test.
+
+Statements are split into lowercase words with `tidytext::unnest_tokens()`, and the log-odds are computed with `tidylo::bind_log_odds()`. We remove common stop words (such as "the" and "and"), count each word at most once per statement, so that a single statement repeating a word cannot dominate its group, and keep words used in at least five statements. We also remove each emotion's own label words (for example, "love", "thank", "care", and "sorry") from all statements. Otherwise the results would be circular: the classifier assigns emotions partly on the basis of these words, so they would trivially appear distinctive of their own group. Removing them from all statements, rather than only from their own group, keeps them from appearing distinctive of the other groups instead.
+
+We repeat the analysis with two-word phrases (bigrams) as the unit. Statements are first split into sentences, so that phrases do not span sentence boundaries. A phrase is dropped only if both of its words are stop words, which keeps expressions such as "see you" and "god bless", and phrases containing a label word (such as "thank you" or "i'm sorry") are dropped for the same reason as above. Because phrases are rarer than single words, we keep those used in at least three statements. 
+
 # Results
 
 # Discussion
@@ -109,7 +157,9 @@ Our approach has several limitations that should be considered when interpreting
 
 **Sample selection.** 121 inmates declined to make a statement. This is unlikely to be random: willingness to speak may be associated with characteristics of the inmate, the period of execution, or the circumstances of the execution. The analyzed sample may therefore differ systematically from all executed inmates.
 
-# Conclusion
+**The linguistic tokenization**. Models studying linguistic heterogeneity still suffer from circularity because they count separately variants of a single word (life "forgiveness" for the word "forgive"). Moreover, the linguistic analysis of the "other" category warrants caution since the group is a mix of 12 emotions; words found to be distinctive to this group are therefore hard to interpret. 
+
+# Conclusions
 
 In conclusion, this project sought to understand ... 
 
@@ -119,7 +169,11 @@ Future work should ...
 
 # Contributions
 
-Luca scraped and cleaned the data, wrote the introduction, methodology, and limitations sections, implemented the emotion classification, ran the heterogeneity analyses, and wrote a description of the results Yuhan did the visualizations, built the Shiny app, wrote the README, and finished the remaining sections of the report. Both Luca and Yuhan worked on the presentation slides and on the repo's reproducibility.
+Luca scraped and cleaned the data, wrote the introduction, methodology, and limitations sections, implemented the emotion classification, ran the heterogeneity analyses, and wrote a part of the results section. 
+
+Yuhan did the visualizations, built the Shiny app, wrote the README, and finished the remaining sections of the report (the other part of the results section, the discussion section excluding the limitations, and conclusion). 
+
+Both Luca and Yuhan worked on the presentation slides and on the repo's reproducibility.
 
 # References
 
@@ -136,6 +190,10 @@ Hirschmüller, S., & Egloff, B. (2018). A focused review of language use precedi
 Johnson, R., Kanewske, L. C., & Barak, M. (2014). Death row confinement and the meaning of last words. *Laws*, *3*(1), 141–152. https://www.mdpi.com/2075-471X/3/1/141
 
 Lester, D., & Gunn, J. F., II. (2013). Ethnic differences in the statements made by inmates about to be executed in Texas. *Journal of Ethnicity in Criminal Justice*, *11*, 295–301.
+
+Monroe, B. L., Colaresi, M. P., & Quinn, K. M. (2008). Fightin' words: Lexical feature selection and evaluation for identifying the content of political conflict. Political Analysis, 16(4), 372–403. https://doi.org/10.1093/pan/mpn018
+
+Papke, L. E., & Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. Journal of Applied Econometrics, 11(6), 619–632.
 
 Rice, S. K., Dirks, D., & Exline, J. J. (2009). Of guilt, defiance, and repentance: Evidence from the Texas death chamber. *Justice Quarterly*, *26*(2), 295–326. https://doi.org/10.1080/07418820802178063
 
