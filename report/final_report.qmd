@@ -2,6 +2,10 @@
 title: "Famous Last Words: A Textual Analysis of Texas Death Row Last Statements"
 author: "Yuhan Dong and Luca Gragnoli"
 date: "December 4, 2026"
+knitr:
+  opts_chunk:
+    dev: "ragg_png"
+    dpi: 300
 execute:
   echo: false
   warning: false
@@ -84,7 +88,130 @@ where the prior $\alpha_w$ is proportional to the overall frequency of $w$ and $
 
 # Results
 
-...
+```{r}
+#| label: setup-results
+library(tidyverse)
+library(here)
+
+TABLES <- here("output", "tables")
+
+# Read the saved tables as text, so formatted numbers keep their
+# significant digits (e.g. "1.10", not 1.1).
+read_table <- function(file) {
+  read_csv(file.path(TABLES, file), col_types = cols(.default = col_character()))
+}
+
+# Format a number to 3 significant digits as text (0.413, 0.00525, 1.10).
+fmt3 <- function(x) {
+  formatC(signif(x, 3), digits = 3, format = "fg", flag = "#") %>%
+    str_remove("\\.$")
+}
+
+# Turn a long coefficient table (one row per outcome x term) into a compact
+# regression table: one column per covariate, each outcome on two rows (the
+# ratio, then its 95% CI in parentheses). A dagger marks p < 0.05; an
+# asterisk marks p < 0.05 after Benjamini-Hochberg adjustment, where available.
+short_terms <- c(
+  "Age (per 10 years)"            = "Age",
+  "Race: Black (vs White)"        = "Black",
+  "Race: Hispanic (vs White)"     = "Hispanic",
+  "Execution year (per 10 years)" = "Year"
+)
+p_num <- function(p) as.numeric(if_else(p == "<0.001", "0.0009", p))
+
+wide_ratios <- function(df, outcome, ratio) {
+  long <- df %>%
+    mutate(
+      p_raw = p_num(p),
+      p_adj = if ("p (BH)" %in% names(df)) p_num(.data[["p (BH)"]]) else NA_real_,
+      mark  = case_when(!is.na(p_adj) & p_adj < 0.05 ~ "*",
+                        p_raw < 0.05                 ~ "\u2020",
+                        TRUE                         ~ ""),
+      est   = str_c(.data[[ratio]], mark),
+      ci    = str_c("(", `95% CI`, ")"),
+      Term  = factor(short_terms[Term], levels = short_terms),
+      order = match(.data[[outcome]], unique(.data[[outcome]]))
+    )
+  estimates <- long %>%
+    select(all_of(outcome), order, Term, est) %>%
+    pivot_wider(names_from = Term, values_from = est) %>%
+    mutate(line = 1)
+  intervals <- long %>%
+    select(all_of(outcome), order, Term, ci) %>%
+    pivot_wider(names_from = Term, values_from = ci) %>%
+    mutate(line = 2, "{outcome}" := "")
+  bind_rows(estimates, intervals) %>%
+    arrange(order, line) %>%
+    select(-order, -line)
+}
+```
+
+## Emotions expressed
+
+The emotions with the highest mean predicted probability across the 479 statements are love (0.413), gratitude (0.320), caring (0.283), remorse (0.157), and optimism (0.138) (@tbl-emotions). For gratitude, remorse, and optimism, the mean is far above the median, so their distributions are strongly right-skewed: most statements score low on these emotions, while a minority score high (33.6% of statements score above 0.5 on gratitude, 11.1% on remorse). The least expressed emotions are surprise, amusement, pride, embarrassment, and disgust, all with means below 0.005. In line with previous work, positive emotions dominate (Hirschmüller & Egloff, 2018). Fear, which one might expect to dominate statements made moments before execution, is almost absent: its mean is 0.00525, and no statement scores above 0.5.
+
+```{r}
+#| label: tbl-emotions
+#| tbl-cap: "Predicted emotion probabilities across 479 statements: the five most and least expressed emotions, and fear."
+summary_tbl <- read_csv(here("data", "processed", "emotion_summary.csv"),
+                        show_col_types = FALSE) %>%
+  arrange(desc(mean))
+
+shown <- c(head(summary_tbl$emotion, 5), "fear", tail(summary_tbl$emotion, 5))
+
+summary_tbl %>%
+  filter(emotion %in% shown) %>%
+  transmute(
+    Emotion       = str_to_sentence(emotion),
+    Mean          = fmt3(mean),
+    Median        = fmt3(median),
+    `% above 0.5` = round(pct_t50, 1)
+  ) %>%
+  knitr::kable(align = "lrrr")
+```
+
+## Who makes a statement
+
+Younger inmates and those executed more recently were more likely to give a last statement (@tbl-stage1). Each additional decade of age was associated with 24% lower odds of making a statement (OR = 0.759, 95% CI 0.596–0.967), and each decade of execution year roughly doubled the odds (OR = 2.09, 95% CI 1.62–2.70), holding the other covariates constant. Race was not associated with making a statement. The statements we analyze therefore over-represent younger inmates and recent executions, which should be kept in mind when reading the results below.
+
+```{r}
+#| label: tbl-stage1
+#| tbl-cap: "Odds of making a last statement (logistic regression, n = 601)."
+read_table("stage1_statement_or.csv") %>%
+  knitr::kable(align = "lrrr")
+```
+
+## Temporal heterogeneity
+
+Statements from more recent executions score higher on love, gratitude, and remorse (@tbl-scores). Each decade of execution year multiplies the odds of the expected score by 1.24 for love (95% CI 1.06–1.44), 1.35 for gratitude (1.12–1.63), and 1.32 for remorse (1.09–1.60); all three effects remain significant after adjustment for multiple comparisons. Among dominant emotions, year is associated with the mix of emotions overall (likelihood-ratio test, $p = 0.00158$): over time, caring (RRR = 0.587, 95% CI 0.396–0.870) and the remaining emotions (RRR = 0.628, 0.453–0.870) become less likely than love to dominate a statement (@tbl-dominant). In the binary models, the increase in gratitude holds at all three thresholds (OR between 1.49 and 1.52, adjusted $p < 0.05$), and the increase in remorse is significant after adjustment at the 0.4 threshold, while the increase in love is not robust to dichotomization.
+
+```{r}
+#| label: tbl-scores
+#| tbl-cap: "Fractional logit models of emotion scores: odds ratios with 95% CIs in parentheses, n = 475. Age and year per 10 years; race relative to White. † p < 0.05; * p < 0.05 after Benjamini–Hochberg adjustment."
+read_table("stage2_fractional_or.csv") %>%
+  mutate(Emotion = str_to_sentence(Emotion)) %>%
+  wide_ratios("Emotion", "OR") %>%
+  knitr::kable(align = "lcccc")
+```
+
+## Demographic heterogeneity
+
+**Age.** Older inmates' statements score lower on love: each additional decade of age multiplies the odds of the expected love score by 0.787 (95% CI 0.672–0.921), an effect that remains significant after adjustment (@tbl-scores). The binary models point in the same direction at all three thresholds (OR between 0.709 and 0.740). Age is also associated with the dominant emotion overall ($p = 0.00769$): older inmates are more likely to have gratitude (RRR = 1.52, 95% CI 1.15–2.00) or one of the remaining emotions (RRR = 1.55, 1.12–2.13), rather than love, as their dominant emotion (@tbl-dominant).
+
+**Race.** The clearest racial difference concerns remorse: statements by Black (OR = 0.553, 95% CI 0.379–0.808) and Hispanic (OR = 0.587, 0.396–0.870) inmates score lower on remorse than those by White inmates, and both effects remain significant after adjustment (@tbl-scores). Statements by Black inmates also score higher on love (OR = 1.43, 1.06–1.93), but this effect does not survive adjustment. For the dominant emotion, the evidence for race is weak (likelihood-ratio test, $p = 0.0485$), and no individual race contrast is significant.
+
+```{r}
+#| label: tbl-dominant
+#| tbl-cap: "Multinomial logit model of the dominant emotion, relative to love: relative risk ratios with 95% CIs in parentheses, n = 475. Age and year per 10 years; race relative to White. † p < 0.05."
+read_table("stage3_top_emotion_rrr.csv") %>%
+  mutate(Outcome = str_to_sentence(str_remove(Outcome, " \\(vs love\\)"))) %>%
+  wide_ratios("Outcome", "RRR") %>%
+  knitr::kable(align = "lcccc")
+```
+
+## Linguistic heterogeneity
+
+...SHINY APP...
 
 # Discussion
 

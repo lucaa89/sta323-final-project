@@ -350,7 +350,7 @@ if (nrow(stage4_skipped) > 0) {
 
 
 # ------------------------------------------------------------------------------
-# 7. STAGE 5: DISTINCTIVE WORDS AND PHRASES (WEIGHTED LOG-ODDS)
+# 7. STAGE 5: DISTINCTIVE WORDS AND PHRASES 
 # ------------------------------------------------------------------------------
 # For each word w and group g, tidylo::bind_log_odds() returns the weighted
 # log-odds ratio standardized by its standard error (column
@@ -363,7 +363,7 @@ text_data <- emotion_results %>%
   transmute(
     execution_number,
     group = top_group,
-    text  = str_replace_all(last_statement, "[‘’]", "'")  # curly apostrophes
+    text  = str_replace_all(last_statement, "[‘’]", "'")  
   )
 
 # Single words ------------------------------------------------------------------
