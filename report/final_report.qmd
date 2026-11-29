@@ -1,6 +1,6 @@
 ---
 title: "Famous Last Words: A Textual Analysis of Texas Death Row Last Statements"
-author: "Luca Gragnoli and Yuhan Dong"
+author: "Yuhan Dong and Luca Gragnoli"
 date: "December 4, 2026"
 format:
   html:
@@ -12,128 +12,103 @@ execute:
   warning: false
   message: false
 ---
-# Introduction 
+
+# Introduction
 
 This project uses computational text analysis to investigate the last statements of individuals executed in Texas between 1982 and 2026. It has two main objectives:
 
-1. To implement a multi-label emotion classification algorithm for English-language last statements.
+1.  To implement a multi-label emotion classification algorithm for English-language last statements.
 
-2. To develop an interactive Shiny application that allows users to explore and visualize the results.
+2.  To develop an interactive Shiny application that allows users to explore and visualize the results.
 
-The motivation behind this project is threefold. First, although scholars have already applied emotion classification to death row last statements, little has been done to analyze temporal and demographic heterogeneity in this data. Second, public perceptions of death-row inmates' final moments may not reflect the emotional content of their actual last statements. Our analysis investigates whether the language used in these statements challenges common assumptions. Third, understanding how these inmates communicate in their final moments is likely to provide insights into people's end-of-life communication needs and themes applicable in other contexts as well.  
+The motivation behind this project is threefold. First, although scholars have already applied emotion classification to death row last statements, little has been done to analyze temporal and demographic heterogeneity in this data. Second, public perceptions of death-row inmates' final moments may not reflect the emotional content of their actual last statements. Our analysis investigates whether the language used in these statements challenges common assumptions. Third, understanding how these inmates communicate in their final moments is likely to provide insights into people's end-of-life communication needs and themes applicable in other contexts as well.
 
 ## Research questions
 
 Our project investigates heterogeneity in last statements' emotion classification based on year of execution, demographics, and frequency of words. In particular, we want to understand:
 
- 1. **Temporal heterogeneity**: How has the prevalence of different emotions in last statements changed over time?
- 2. **Demographic heterogeneity**: How does the emotional content of last statements vary with inmates' age and recorded race?
- 3. **Linguistic heterogeneity**: How are particular words, expressions, and themes associated with different emotions?
+1.  **Temporal heterogeneity**: How has the prevalence of different emotions in last statements changed over time?
+2.  **Demographic heterogeneity**: How does the emotional content of last statements vary with inmates' age and recorded race?
+3.  **Linguistic heterogeneity**: How are particular words, expressions, and themes associated with different emotions?
 
-## Literature review 
+## Literature review
 
-We are not the first to apply emotion classification to death row inmates' last statements. In a 2018 review of the topic by Hirschmüller and Egloff, the authors conclude that - contrary to what people might expect - these statements have been found to contain substantially more positive than negative emotional language. 
+We are not the first to apply emotion classification to death row inmates' last statements. In a 2018 review of the topic by Hirschmüller and Egloff, the authors conclude that - contrary to what people might expect - these statements have been found to contain substantially more positive than negative emotional language.
 
-While last statements have been recorded since at least 1388 in England, systematic research on the topic only started in the 2000s with qualitative works (Heflick, 2005; Foley & Kelly, 2007) and gained momentum in the 2010s with the adoption of more sophisticated quantitative methods, including computational linguistics and automated emotion analysis (Hirschmüller & Egloff, 2016). Social connections, spirituality, and positivity appear in the literature to be the most common expressed emotions. 
+While last statements have been recorded since at least 1388 in England, systematic research on the topic only started in the 2000s with qualitative works (Heflick, 2005; Foley & Kelly, 2007) and gained momentum in the 2010s with the adoption of more sophisticated quantitative methods, including computational linguistics and automated emotion analysis (Hirschmüller & Egloff, 2016). Social connections, spirituality, and positivity appear in the literature to be the most common expressed emotions.
 
 Building on previous research documenting the predominance of positive emotional language in death-row inmates' final statements, this project investigates whether these patterns are consistent across individuals and over time. In particular, we examine how the emotional content of final statements varies with execution year and selected demographic characteristics. By applying multi-label emotion classification to a more recent and expanded collection of statements, we aim to provide a more granular understanding of emotional expression in this context.
-
-# Methodology 
 
 # Methodology
 
 ## Data collection
 
-The data come from the Texas Department of Criminal Justice (TDCJ) list of
-executed inmates (https://www.tdcj.texas.gov/death_row/executed_inmates.html,
-accessed November 28, 2026). The list covers all 605 people executed in Texas
-from December 7, 1982, the first execution after the death penalty was
-reinstated, to November 19, 2026. For each person it records the execution
-number, TDCJ identification number, name, age at execution, execution date,
-race and county of conviction, along with links to an information page and a
-last-statement page.
+The data come from the Texas Department of Criminal Justice (TDCJ) list of executed inmates (https://www.tdcj.texas.gov/death_row/executed_inmates.html, accessed November 28, 2026). The list covers all 605 people executed in Texas from December 7, 1982, the first execution after the death penalty was reinstated, to November 19, 2026. For each person it records the execution number, TDCJ identification number, name, age at execution, execution date, race and county of conviction, along with links to an information page and a last-statement page.
 
-The script `R/01_data_cleaning.R` collects the data in two steps using the
-`rvest` package. First, it scrapes the main table and extracts the two links
-from each row. Links are identified by their text and address rather than by
-their position in the row. This matters because three rows (executions 394,
-416 and 419) misspell the link text as "Last Statemen". Second, it downloads
-each inmate's last-statement page and extracts all text following the
-"Last Statement:" label, keeping every paragraph of multi-paragraph
-statements. Because many inmates without a statement share one generic page,
-the 605 links point to 504 unique pages. Requests are spaced one second
-apart, and every page is saved locally so the analysis can be reproduced
-without contacting the TDCJ server again. All pages downloaded successfully.
+The script `R/01_data_cleaning.R` collects the data in two steps using the `rvest` package. First, it scrapes the main table and extracts the two links from each row. Links are identified by their text and address rather than by their position in the row. This matters because three rows (executions 394, 416 and 419) misspell the link text as "Last Statemen". Second, it downloads each inmate's last-statement page and extracts all text following the "Last Statement:" label, keeping every paragraph of multi-paragraph statements. Because many inmates without a statement share one generic page, the 605 links point to 504 unique pages. Requests are spaced one second apart, and every page is saved locally so the analysis can be reproduced without contacting the TDCJ server again. All pages downloaded successfully.
 
 ## Data preprocessing
 
-**Variable types.** Execution number and age were converted to integers and
-execution date to a date. Names, race and county were stripped of extra
-whitespace. TDCJ numbers were kept as text to preserve leading zeros.
+**Variable types.** Execution number and age were converted to integers and execution date to a date. Names, race and county were stripped of extra whitespace. TDCJ numbers were kept as text to preserve leading zeros.
 
-**Classifying statements.** TDCJ does not mark missing statements as missing
-values. Instead, a statement page records the absence in one of several
-wordings, such as "This inmate declined to make a last statement." (the most
-common), "No statement given.", "No last statement." and "None." We
-classified each record into one of three categories:
+**Classifying statements.** TDCJ does not mark missing statements as missing values. Instead, a statement page records the absence in one of several wordings, such as "This inmate declined to make a last statement." (the most common), "No statement given.", "No last statement." and "None." We classified each record into one of three categories:
 
-- *No statement:* the text is 100 characters or fewer and matches a regular
-  expression covering these wordings.
+- *No statement:* the text is 100 characters or fewer and matches a regular expression covering these wordings.
 - *Statement:* any other text.
 
-The rule is that an inmate made a statement if he said anything on the
-record. Short replies such as "I have no last words. I am ready." therefore
-count as statements, as does "Spoken: No." when it is followed by a written
-statement. Applying the regular expression only to short texts keeps a
-genuine statement that happens to contain words like "no statement" from
-being misclassified. We read every short text (100 characters or fewer) to
-confirm its classification. The final data contain 484 statements and
-121 cases with no statement, so 80.0% of inmates made a last statement.
+The rule is that an inmate made a statement if he said anything on the record. Short replies such as "I have no last words. I am ready." therefore count as statements, as does "Spoken: No." when it is followed by a written statement. Applying the regular expression only to short texts keeps a genuine statement that happens to contain words like "no statement" from being misclassified. We read every short text (100 characters or fewer) to confirm its classification. The final data contain 484 statements and 121 cases with no statement, so 80.0% of inmates made a last statement.
 
-**Staff notes.** Five short entries describe the statement rather than
-quote it, for example "Thanked his family." and "Profanity directed toward
-staff." These count as statements, since the inmate spoke, but are flagged
-in the variable `staff_note` and excluded from the text analysis because
-they are not the inmate's own words.
+**Staff notes.** Five short entries describe the statement rather than quote it, for example "Thanked his family." and "Profanity directed toward staff." These count as statements, since the inmate spoke, but are flagged in the variable `staff_note` and excluded from the text analysis because they are not the inmate's own words.
 
-**Validation.** The script checks that execution and TDCJ numbers are unique
-and run from 1 to 605 without gaps, that every date and age parses, that ages
-fall in a plausible range (24 to 78 in the data), and that no statement
-contains text from the web page around it. All checks passed. The cleaned
-data are saved as `data/processed/executed_inmates_clean.rds` in the final repository. 
+**Validation.** The script checks that execution and TDCJ numbers are unique and run from 1 to 605 without gaps, that every date and age parses, that ages fall in a plausible range (24 to 78 in the data), and that no statement contains text from the web page around it. All checks passed. The cleaned data are saved as `data/processed/executed_inmates_clean.rds` in the final repository.
 
-## Emotion classification 
+## Emotion classification
+
+Sentiment analysis usually classifies text as positive, negative or neutral. Statements made immediately before execution often combine feelings that this scheme would collapse, such as fear alongside love, or remorse alongside religious hope. We therefore use fine-grained emotion classification, with a pretrained transformer model fine-tuned on the GoEmotions dataset (Demszky et al., 2020).
+
+GoEmotions consists of about 58,000 English Reddit comments, each manually annotated with one or more of 27 emotion categories or labeled neutral. Because the annotation is multi-label, a single text can express several emotions at once. For example, "I am scared, but I love my family and I am grateful for everything they have done" could express fear, love and gratitude simultaneously. A single mutually exclusive category would lose this.
+
+We use SamLowe/roberta-base-go_emotions, a RoBERTa-base model fine-tuned on GoEmotions for multi-label classification. For each statement it returns 28 independent scores between 0 and 1, one per category. Each score is the model's estimated probability that the statement expresses that emotion. The scores do not sum to 1 and are not guaranteed to be calibrated. We classify the 479 statements made by inmates. The 5 records that describe a statement rather than quote it (for example, "Thanked his family.") are excluded because they are not the inmate's own words. The model reads at most 512 tokens.
+
+Our primary analyses use the continuous scores. Secondary analyses convert them into binary indicators with a threshold of 0.5, the default for this model. This threshold is conservative for rarer emotions: on the GoEmotions test set, the model rarely assigns grief, pride or relief a score above 0.5. Our robustness analyses therefore repeat the binary analyses at thresholds of 0.3 and 0.4.
 
 ## Statistical analysis
 
-# Results 
+# Results
 
-# Discussion 
+# Discussion
 
-## Limitations 
+## Limitations
 
-Brainstorming: 
-- The model measures emotional language, not necessarily the emotions inmates actually experienced.
-- The model may misinterpret irony and sarcasm. 
-- The model underperforms with very short statements. 
-- Some statements are missing and their missingness may not be random, potentially introducing selection bias in our analyses.
+Our approach comes with its shortcomings. First, the algorithm only measures emotional language, not necessarily the emotions inmates actually experienced. Second, the model does not perform well with irony and sarcasm, potentially misinterpreting certain context-dependent statements. Third, the model performs poorly with very short statements. Fourth, some statements were classified as missing and their missingness may not be random, potentially introducing selection bias in our analyses. Fifth, the pretrained emotion classification model has been shown to perform poorly with some emotions and even confuse others at time (Demszky et al., 2020), primarily for under-represented emotions. Lastly, since the model was originally trained on Reddit comments, applying it to death-row inmates' last statements may result in a loss of contextual nuance and potentially affect the accuracy of emotion classification.
 
-TO BE DONE
+...TO BE FINISHED. 
 
-# Conclusion 
+# Conclusion
 
 ## Future directions
 
 # Contributions
 
-Luca scraped, cleaned and analyzed the data, wrote the introduction and methodology sections, and ... . Yuhan ... . TO BE DONE 
+Luca scraped and cleaned the data, wrote the introduction and methodology sections, implemented the emotion classification algorithm, ... . Yuhan ... . ...TO BE FINISHED.
 
-# References 
+# References
+
+Demszky, D., Movshovitz-Attias, D., Ko, J., Cowen, A., Nemade, G., & Ravi, S. (2020). GoEmotions: A dataset of fine-grained emotions. Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, 4040–4054. https://doi.org/10.18653/v1/2020.acl-main.372
 
 Foley, S. R., & Kelly, B. D. (2007). The psychological concomitants of capital punishment: Thematic analysis of last statements from death row. American Journal of Forensic Psychiatry, 28, 7–13.
 
-Heflick, N. A. (2005). Sentenced to die: Last statements and dying on death row. Omega: Journal of Death and Dying, 51(4), 323–336. https://doi.org/10.2190/96X8-FLUT-TCLH-EL71 
+Heflick, N. A. (2005). Sentenced to die: Last statements and dying on death row. Omega: Journal of Death and Dying, 51(4), 323–336. https://doi.org/10.2190/96X8-FLUT-TCLH-EL71
 
-Hirschmüller, S., & Egloff, B. (2016). Positive emotional language in the final words spoken directly before execution. Frontiers in Psychology, 6, Article 1985. https://doi.org/10.3389/fpsyg.2015.01985 
+Hirschmüller, S., & Egloff, B. (2016). Positive emotional language in the final words spoken directly before execution. Frontiers in Psychology, 6, Article 1985. https://doi.org/10.3389/fpsyg.2015.01985
 
 Hirschmüller, S., & Egloff, B. (2018). A focused review of language use preceding death by execution. Frontiers in Psychology, 9, Article 683. https://doi.org/10.3389/fpsyg.2018.00683
+
+Model citation:
+  @misc{junque2025emotion,
+    title        = {Emotion and Bias Classification with Modern Encoders},
+    author       = {Junqu\'e de Fortuny, Enric},
+    year         = {2025},
+    howpublished = {\url{https://huggingface.co/spaces/cirimus/emotion-detection}}
+  }
+  
