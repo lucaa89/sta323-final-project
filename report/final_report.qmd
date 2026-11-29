@@ -68,8 +68,7 @@ where $\text{age10}_i = \text{age}_i/10$, $\text{year10}_i = (\text{year}_i - 20
 - **Stage 2 (primary).** $Y_i = s_{ik}$ for six emotions (love, gratitude, caring, remorse, sadness, fear), estimated as fractional logits with robust standard errors (Papke & Wooldridge, 1996) on 475 statements. P-values across the 24 coefficients are adjusted with the Benjamini–Hochberg procedure.
 - **Stage 3 (dominant emotion).** A multinomial logit for each statement's highest-scoring emotion other than neutral, with emotions dominating fewer than 30 statements grouped as "other". This gives five groups (love, gratitude, caring, remorse, other), with love as the reference; we report relative risk ratios and likelihood-ratio tests for each covariate.
 - **Stage 4 (secondary and robustness).** $Y_i = y_{ik}^{(\tau)}$ for the same six emotions at $\tau \in \{0.5, 0.4, 0.3\}$, estimated only when at least 10 statements fall in each outcome category, with Benjamini–Hochberg adjustment within each threshold.
-
-**Stage 5 (linguistic heterogeneity).** We identify the words most distinctive of each of the five dominant-emotion groups, using all 479 statements. With $y_{wg}$ the number of statements in group $g$ containing word $w$, $n_g = \sum_w y_{wg}$, and $y_{w,-g}$ and $n_{-g}$ the same quantities for all other groups, the weighted log-odds ratio (Monroe, Colaresi, & Quinn, 2008) and its z-score are
+- **Stage 5 (linguistic heterogeneity).** We identify the words most distinctive of each of the five dominant-emotion groups, using all 479 statements. With $y_{wg}$ the number of statements in group $g$ containing word $w$, $n_g = \sum_w y_{wg}$, and $y_{w,-g}$ and $n_{-g}$ the same quantities for all other groups, the weighted log-odds ratio (Monroe, Colaresi, & Quinn, 2008) and its z-score are
 
 $$
 \hat{\delta}_{wg} = \log \frac{y_{wg} + \alpha_w}{n_g + \alpha_0 - y_{wg} - \alpha_w} - \log \frac{y_{w,-g} + \alpha_w}{n_{-g} + \alpha_0 - y_{w,-g} - \alpha_w},
@@ -107,7 +106,7 @@ Future work should ...
 
 # Contributions
 
-Luca scraped and cleaned the data, implemented the emotion classification and the statistical analyses, wrote the introduction, methodology, and limitations, and wrote part of the results. Yuhan made the visualizations, built the Shiny app, wrote the README, and wrote the rest of the results, the discussion, and the conclusions. Both worked on the slides and on the repository's reproducibility.
+Luca scraped and cleaned the data, implemented the emotion classification and the statistical analyses, wrote the README, wrote the introduction, methodology, and limitations, and wrote part of the results. Yuhan made the visualizations, built the Shiny app, and wrote the rest of the results, the discussion, and the conclusions. Both worked on the slides and on the repository's reproducibility.
 
 # References
 
