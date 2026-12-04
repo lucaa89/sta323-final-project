@@ -40,10 +40,13 @@ for (step in steps) {
 # Render the report ------------------------------------------------------------
 report <- here("report", "final_report.qmd")
 message("\n==== Rendering ", report, " ====")
+
+old_wd <- setwd(here("report"))
 if (requireNamespace("quarto", quietly = TRUE)) {
-  quarto::quarto_render(report, output_format = "typst")
+  quarto::quarto_render("final_report.qmd", output_format = "typst")
 } else {
-  system2("quarto", c("render", shQuote(report), "--to", "typst"))
+  system2("quarto", c("render", "final_report.qmd", "--to", "typst"))
 }
+setwd(old_wd)
 
 message("\nDone. Report: report/final_report.pdf")

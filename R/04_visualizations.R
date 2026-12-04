@@ -35,7 +35,18 @@ group_colors <- c(love = "#C8475B", caring = "#E39B3B", gratitude = "#3B8B6E",
                   remorse = "#4A6FA5", other = "#8A8A8A",
                   sadness = "#7B5EA7", fear = "#333333")
 
-theme_set(theme_minimal(base_size = 11) +
+# Use the report's font (Libertinus Serif, the Typst default) in every figure.
+# The font files ship in fonts/, so figures look the same on any machine
+# without installing anything.
+systemfonts::register_font(
+  name       = "Libertinus Serif",
+  plain      = here("fonts", "LibertinusSerif-Regular.otf"),
+  bold       = here("fonts", "LibertinusSerif-Bold.otf"),
+  italic     = here("fonts", "LibertinusSerif-Italic.otf"),
+  bolditalic = here("fonts", "LibertinusSerif-BoldItalic.otf")
+)
+
+theme_set(theme_minimal(base_size = 11, base_family = "Libertinus Serif") +
             theme(panel.grid.minor = element_blank(),
                   plot.title.position = "plot",
                   strip.text = element_text(face = "bold")))

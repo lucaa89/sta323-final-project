@@ -18,6 +18,8 @@ format:
       x: 1in
       y: 1in
     fontsize: 11pt
+    mainfont: "Libertinus Serif"
+    font-paths: ../fonts
   html:
     toc: true
     number-sections: true
