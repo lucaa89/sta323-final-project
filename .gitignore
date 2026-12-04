@@ -9,3 +9,4 @@ report/*.html
 report/*_files/
 output/
 report/*.pdf
+report/figures/

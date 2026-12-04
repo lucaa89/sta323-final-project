@@ -95,6 +95,15 @@ library(here)
 
 TABLES <- here("output", "tables")
 
+# Typst can only read files inside report/, so copy each figure made by
+# R/04_visualizations.R into report/figures/ before including it.
+show_fig <- function(name) {
+  dir.create("figures", showWarnings = FALSE)
+  file.copy(here("output", "figures", name), file.path("figures", name),
+            overwrite = TRUE)
+  knitr::include_graphics(file.path("figures", name))
+}
+
 # Read the saved tables as text, so formatted numbers keep their
 # significant digits (e.g. "1.10", not 1.1).
 read_table <- function(file) {
@@ -194,6 +203,14 @@ read_table("stage2_fractional_or.csv") %>%
   knitr::kable(align = "lcccc")
 ```
 
+The unadjusted trends in @fig-trends agree for gratitude and remorse, which rise most steeply after 2010. Love rises until about 2010 and falls afterwards, so its linear year effect summarizes a pattern that is not monotonic. The curves are least certain at both ends, where statements are few (19 before 1990 and 34 since 2020).
+
+```{r}
+#| label: fig-trends
+#| fig-cap: "Emotion scores by execution year, with LOESS curves and 95% confidence bands (unadjusted for age and race). Points are individual statements."
+show_fig("fig2_emotion_trends.png")
+```
+
 ## Demographic heterogeneity
 
 **Age.** Older inmates' statements score lower on love: each additional decade of age multiplies the odds of the expected love score by 0.787 (95% CI 0.672–0.921), an effect that remains significant after adjustment (@tbl-scores). The binary models point in the same direction at all three thresholds (OR between 0.709 and 0.740). Age is also associated with the dominant emotion overall ($p = 0.00769$): older inmates are more likely to have gratitude (RRR = 1.52, 95% CI 1.15–2.00) or one of the remaining emotions (RRR = 1.55, 1.12–2.13), rather than love, as their dominant emotion (@tbl-dominant).
@@ -211,9 +228,29 @@ read_table("stage3_top_emotion_rrr.csv") %>%
 
 ## Linguistic heterogeneity
 
-...SHINY APP...
+The five dominant-emotion groups differ in size: love dominates 170 statements, gratitude 138, caring 52, and remorse 35, while 84 are dominated by one of the remaining emotions. @fig-words shows the most distinctive words of each group. Remorseful statements center on the harm done and on the victims' families ("family", z = 2.87; "forgive", 2.41; "sorrow"; "caused"), and the same theme leads the two-word phrases ("my family", z = 4.02; "forgive me", 3.47; "the pain"). Grateful statements thank the people who stood by the inmate ("support", z = 3.70; "friendship"; "opportunity"), often naming the warden or the Polunsky Unit, where Texas houses its death row. Love-dominated statements address family directly ("tears", "daddy", "dad", "angel", and the phrase "don't cry"). The group without a dominant emotion stands out: its distinctive words concern the case rather than feelings ("DNA", "evidence", "police", "officer", "record", and the phrases "was innocent" and "self defense"), suggesting that many of these statements are claims of innocence, for which the GoEmotions taxonomy has no category. Caring has the weakest vocabulary (all z below 2.5), consistent with its small size and its overlap with love.
+
+These rankings are descriptive: most distinctive words appear in only a handful of statements, so a phrase used by a few inmates can rank highly ("bear witness" comes from the Islamic declaration of faith recited in four statements), and a few personal names appear for the same reason.
+
+```{r}
+#| label: fig-words
+#| fig-cap: "Most distinctive words for each dominant-emotion group: weighted log-odds z-scores with an informative Dirichlet prior (top eight words per group). Each emotion's own label words are excluded."
+show_fig("fig4_log_odds_words.png")
+```
+
+## Interactive app
+
+The Shiny app (`app.R`, launched with `shiny::runApp()` after running `makeResults.R`) lets readers plot the trend of any of the 28 emotions by year and race, rank the distinctive words or phrases of each group, and filter and read the statements themselves, which makes it easy to check the classifier's scores against the text.
 
 # Discussion
+
+Our results support earlier findings that last statements are dominated by positive emotional language (Hirschmüller & Egloff, 2016, 2018), and the fine-grained categories show what that positivity consists of: love, gratitude, and caring, emotions directed at other people. Fear, which public images of the execution chamber might lead one to expect, is almost absent from the language of these statements. Since the scores measure expression rather than inner states, this does not mean inmates were unafraid, but it does mean that, given a final chance to speak, most chose to address the people they were leaving behind.
+
+The temporal trends add a dimension that earlier comparisons around a single date could not capture, and our data cannot distinguish between several explanations. Since 1996, victims' relatives may attend executions in Texas, a change whose effect on statements Rice, Dirks, and Exline (2009) examined, and an audience of victims' families may invite apology. Inmates executed recently also tend to have spent longer on death row, with more time for appeals, spiritual counseling, and contact with supporters, which could contribute to the growing gratitude. Finally, changes in who chooses to speak (more inmates spoke in recent decades) and in how TDCJ transcribes statements could produce part of the trend.
+
+The demographic differences should be read with similar caution. The lower remorse among Black and Hispanic inmates is the only racial contrast that survives adjustment, in line with reviews concluding that similarities across groups outweigh the differences (Johnson, Kanewske, & Barak, 2014). It could reflect differences in claims of innocence, in legal advice, or in cultural norms of public apology. It could also partly reflect the classifier: language models trained on online text can score dialects differently, and we cannot rule out that remorse is expressed in ways the model detects less well. The decline of love with age may reflect family circumstances, such as fewer young children or living parents, but we have no data to test this.
+
+The word analysis makes the scores more interpretable and lends them some face validity: the words that distinguish each group fit the emotion it is named after. It also exposes a limit of a fixed emotion taxonomy. A group of statements defined only by the absence of a dominant emotion turns out to be largely about innocence and the legal process, a theme central to death row that no GoEmotions category captures.
 
 ## Limitations
 
@@ -227,11 +264,11 @@ read_table("stage3_top_emotion_rrr.csv") %>%
 
 # Conclusions
 
-In conclusion, this project sought to understand ...
+This project scored all 479 last statements published by TDCJ from 1982 to 2026 on 28 emotions and examined how their emotional content varies over time, across inmates, and in vocabulary. Last statements are expressions of love, gratitude, and caring for others, while fear is almost absent from their language. Their emotional content is not fixed: gratitude, remorse, and love have grown over four decades, older inmates express less love, and Black and Hispanic inmates express less remorse than White inmates. Each emotion has a recognizable vocabulary, and the statements that fit no emotion well are often claims of innocence. Pretrained emotion classifiers can describe such texts in fine detail, provided their scores are read as model predictions and checked against the texts themselves.
 
 ## Future directions
 
-Future work should ...
+The most important next step is validation: having human coders label a sample of statements would measure the classifier's accuracy on this kind of text, test whether it scores dialects differently, and provide data to fine-tune it. Modeling time more flexibly, for example with splines or a break at the 1996 change in witness policy, would show whether the trends are gradual or tied to specific events. Adding time spent on death row as a covariate and applying the pipeline to other states would show whether the patterns are specific to Texas.
 
 # Contributions
 
